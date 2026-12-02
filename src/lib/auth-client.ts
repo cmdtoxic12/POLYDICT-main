@@ -1,2 +1,5 @@
 import { createAuthClient } from "better-auth/react";
-export const authClient = createAuthClient(process.env.NEXT_PUBLIC_APP_URL ? { baseURL: process.env.NEXT_PUBLIC_APP_URL } : {});
+
+// Use the current page origin so production auth requests always follow HTTPS
+// and preview deployments automatically use their own host.
+export const authClient = createAuthClient();

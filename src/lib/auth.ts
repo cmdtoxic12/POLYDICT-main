@@ -6,9 +6,22 @@ import { sendProjectEmail } from "@/lib/email";
 
 if (!db) throw new Error("DATABASE_URL is required to use authentication.");
 
+function resolveAuthBaseURL() {
+  const configured = process.env.BETTER_AUTH_URL ||
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : undefined);
+  if (!configured) return undefined;
+  try {
+    const url = new URL(configured);
+    if (process.env.NODE_ENV === "production") url.protocol = "https:";
+    return url.origin;
+  } catch {
+    return configured;
+  }
+}
+
 export const auth = betterAuth({
   appName: "PolyDict",
-  baseURL: process.env.BETTER_AUTH_URL,
+  baseURL: resolveAuthBaseURL(),
   secret: process.env.BETTER_AUTH_SECRET,
   database: drizzleAdapter(db, { provider: "pg", schema: {
     user: schema.user, session: schema.session, account: schema.account, verification: schema.verification,

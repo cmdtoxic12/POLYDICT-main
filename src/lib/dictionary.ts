@@ -4,22 +4,36 @@ import { lookupLocal } from "./local-dictionary";
 interface DictionaryApiDefinition { definition: string; example?: string; synonyms?: string[] }
 interface DictionaryApiMeaning { partOfSpeech?: string; definitions?: DictionaryApiDefinition[]; synonyms?: string[] }
 interface DictionaryApiPhonetic { text?: string; audio?: string }
-interface DictionaryApiEntry { word: string; phonetic?: string; phonetics?: DictionaryApiPhonetic[]; meanings?: DictionaryApiMeaning[] }
+interface DictionaryApiEntry { word: string; phonetic?: string; phonetics?: DictionaryApiPhonetic[]; meanings?: DictionaryApiMeaning[]; license?: { name?: string; url?: string } }
+
+interface WiktApiSense { glosses?: string[]; examples?: Array<{ text?: string }> }
+interface WiktApiSound { ipa?: string; audio?: string }
+interface WiktApiEntry { word?: string; lang_code?: string; pos?: string; senses?: WiktApiSense[]; sounds?: WiktApiSound[] }
+interface WiktApiResponse { word?: string; entries?: WiktApiEntry[] }
 
 const apiLanguage: Partial<Record<LanguageCode, "en" | "fr" | "es">> = { en: "en", fr: "fr", es: "es" };
 const languageLabels: Record<LanguageCode, string> = { en: "English", fr: "French", es: "Spanish", tw: "Twi", ee: "Ewe" };
 
-async function fetchDefinition(word: string, language: "en" | "fr" | "es"): Promise<DictionaryResult | null> {
+/** First provider: Free Dictionary API. Strongest coverage is English; other languages vary. */
+async function fetchFreeDictionary(word: string, language: "en" | "fr" | "es"): Promise<DictionaryResult | null> {
   try {
-    const response = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/${language}/${encodeURIComponent(word)}`, { signal: AbortSignal.timeout(8000) });
+    const response = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/${language}/${encodeURIComponent(word)}`, {
+      signal: AbortSignal.timeout(7000),
+    });
     if (!response.ok) return null;
-    const data = await response.json();
+    const data: unknown = await response.json();
     if (!Array.isArray(data) || !data.length) return null;
     const entry = data[0] as DictionaryApiEntry;
     const meanings: Definition[] = [];
     for (const meaning of entry.meanings ?? []) {
       for (const definition of meaning.definitions ?? []) {
-        meanings.push({ partOfSpeech: meaning.partOfSpeech || "unknown", definition: definition.definition, example: definition.example, synonyms: (definition.synonyms ?? meaning.synonyms ?? []).slice(0, 5) });
+        if (!definition.definition) continue;
+        meanings.push({
+          partOfSpeech: meaning.partOfSpeech || "unknown",
+          definition: definition.definition,
+          example: definition.example,
+          synonyms: (definition.synonyms ?? meaning.synonyms ?? []).slice(0, 5),
+        });
       }
     }
     if (!meanings.length) return null;
@@ -28,7 +42,45 @@ async function fetchDefinition(word: string, language: "en" | "fr" | "es"): Prom
       phonetic: entry.phonetic || entry.phonetics?.find((item) => item.text)?.text,
       audio: entry.phonetics?.find((item) => item.audio)?.audio,
       meanings: meanings.slice(0, 8),
-      source: `Dictionary API (${languageLabels[language === "en" ? "en" : language]})`,
+      source: `Free Dictionary API · Wiktionary data (${entry.license?.name || "CC BY-SA"})`,
+    };
+  } catch { return null; }
+}
+
+/** Second provider: WiktApi, a structured multilingual Wiktionary data API. */
+async function fetchWiktApi(word: string, language: LanguageCode): Promise<DictionaryResult | null> {
+  try {
+    // The English Wiktionary edition provides English glosses for words in many languages.
+    const url = `https://api.wiktapi.dev/v1/en/word/${encodeURIComponent(word)}?lang=${encodeURIComponent(language)}`;
+    const response = await fetch(url, {
+      signal: AbortSignal.timeout(8000),
+      headers: { Accept: "application/json" },
+    });
+    if (!response.ok) return null;
+    const data = (await response.json()) as WiktApiResponse;
+    const entries = (data.entries ?? []).filter((entry) => !entry.lang_code || entry.lang_code === language);
+    const meanings: Definition[] = [];
+    for (const entry of entries) {
+      for (const sense of entry.senses ?? []) {
+        for (const gloss of sense.glosses ?? []) {
+          const cleanGloss = gloss.replace(/\s+/g, " ").trim();
+          if (!cleanGloss) continue;
+          meanings.push({
+            partOfSpeech: entry.pos || "unknown",
+            definition: cleanGloss,
+            example: sense.examples?.find((example) => example.text)?.text,
+          });
+        }
+      }
+    }
+    if (!meanings.length) return null;
+    const sound = entries.flatMap((entry) => entry.sounds ?? []).find((item) => item.ipa || item.audio);
+    return {
+      word: data.word || word,
+      phonetic: sound?.ipa,
+      audio: sound?.audio,
+      meanings: meanings.slice(0, 10),
+      source: "WiktApi · Wiktionary (CC BY-SA 4.0)",
     };
   } catch { return null; }
 }
@@ -75,8 +127,19 @@ export async function lookupWord(word: string, sourceLang: LanguageCode, targetL
     return { word: cleanWord, phonetic: local.phonetic, meanings: local.meanings, translations: translations as Record<LanguageCode, string>, source: "PolyDict curated dictionary" };
   }
 
+  // Try independent dictionary providers in order. A timeout or missing entry
+  // from one provider must not prevent the next provider from being queried.
   const dictionaryLanguage = apiLanguage[sourceLang];
-  const result = dictionaryLanguage ? await fetchDefinition(cleanWord, dictionaryLanguage) : null;
+  const providers: Array<() => Promise<DictionaryResult | null>> = [];
+  if (dictionaryLanguage) providers.push(() => fetchFreeDictionary(cleanWord, dictionaryLanguage));
+  providers.push(() => fetchWiktApi(cleanWord, sourceLang));
+
+  let result: DictionaryResult | null = null;
+  for (const provider of providers) {
+    result = await provider();
+    if (result) break;
+  }
+
   if (result) {
     const translations: Partial<Record<LanguageCode, string>> = {};
     for (const lang of targetLangs) {

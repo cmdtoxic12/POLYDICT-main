@@ -102,3 +102,14 @@ npm run build
 ```
 
 The archive is not connected to your live Neon, Google OAuth, Resend or Gemini accounts. Those integrations need your credentials and a real deployment test.
+
+
+## Dictionary providers and attribution
+
+PolyDict checks its curated local dictionary first, then tries the Free Dictionary API (`dictionaryapi.dev`) for English, French, and Spanish, followed by WiktApi for multilingual Wiktionary-derived entries. Provider failures and missing entries fall through to the next provider; AI explanations remain a separate, optional learning feature and are not presented as verified dictionary definitions. Twi and Ewe availability depends on the upstream Wiktionary data and the curated local entries.
+
+Wiktionary-derived data is licensed under CC BY-SA 4.0. PolyDict displays provider attribution with lookup results; users should retain attribution and share-alike notices when reusing or redistributing adapted dictionary content. See [WiktApi](https://wiktapi.dev/), [Free Dictionary API](https://dictionaryapi.dev/), and [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
+## Production authentication URL
+
+Set `BETTER_AUTH_URL` to the canonical HTTPS origin (for example `https://polydict2.vercel.app`) in Vercel. The browser auth client uses the current page origin, so preview deployments follow their own HTTPS host automatically. After changing environment variables, redeploy the project.
