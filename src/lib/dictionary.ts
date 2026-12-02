@@ -76,7 +76,7 @@ export async function lookupWord(word: string, sourceLang: LanguageCode, targetL
   }
 
   const dictionaryLanguage = apiLanguage[sourceLang];
-  let result = dictionaryLanguage ? await fetchDefinition(cleanWord, dictionaryLanguage) : null;
+  const result = dictionaryLanguage ? await fetchDefinition(cleanWord, dictionaryLanguage) : null;
   if (result) {
     const translations: Partial<Record<LanguageCode, string>> = {};
     for (const lang of targetLangs) {
