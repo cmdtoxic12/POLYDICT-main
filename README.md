@@ -75,9 +75,9 @@ Resend's test sender may restrict recipients. Production email should use a veri
 
 ## Dictionary coverage notes
 
-- Dictionary API endpoints are used for English (`en`), French (`fr`) and Spanish (`es`).
-- Twi and Ewe use the bundled curated dataset first. Unknown words still open an unverified result so AI explanation is available.
-- MyMemory translation is used only for English/French/Spanish pairs. The app does not pretend Twi/Ewe are supported by that translation provider.
+- English, French and Spanish lookups use the multilingual Wiktionary definition endpoint through the same-origin `/api/dictionary` backend route. The selected language section is used; an unaccented spelling can trigger a Wiktionary title search (for example, `etudiant` may resolve to `étudiant`).
+- Twi and Ewe use the bundled curated dataset first; upstream Wiktionary entries are attempted for unknown words. If no verified entry exists, the app shows an explicitly unverified result so AI explanation is available.
+- MyMemory translation requests are also proxied through `/api/dictionary` so the browser does not call external dictionary/translation providers directly. Translation remains limited to English/French/Spanish pairs.
 - AI explanations are not a substitute for a trusted native-speaker dictionary. Twi/Ewe content should be reviewed by fluent speakers, especially dialect-sensitive terms and examples.
 - Speech synthesis depends on voices installed by the user's browser/device; Twi and Ewe voices may not be available on every device.
 
@@ -106,9 +106,9 @@ The archive is not connected to your live Neon, Google OAuth, Resend or Gemini a
 
 ## Dictionary providers and attribution
 
-PolyDict checks its curated local dictionary first, then tries the Free Dictionary API (`dictionaryapi.dev`) for English, French, and Spanish, followed by WiktApi for multilingual Wiktionary-derived entries. Provider failures and missing entries fall through to the next provider; AI explanations remain a separate, optional learning feature and are not presented as verified dictionary definitions. Twi and Ewe availability depends on the upstream Wiktionary data and the curated local entries.
+PolyDict checks its curated local dictionary first, then queries the multilingual Wiktionary definition endpoint from the server. The API returns definitions grouped by language; PolyDict selects only the learner's chosen source-language section. If the exact spelling has no entry, the backend searches Wiktionary for alternate page titles before returning an unverified result. Browser requests use the same-origin `/api/dictionary` route, avoiding cross-origin dictionary API calls.
 
-Wiktionary-derived data is licensed under CC BY-SA 4.0. PolyDict displays provider attribution with lookup results; users should retain attribution and share-alike notices when reusing or redistributing adapted dictionary content. See [WiktApi](https://wiktapi.dev/), [Free Dictionary API](https://dictionaryapi.dev/), and [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+Wiktionary-derived data is licensed under CC BY-SA 4.0. PolyDict displays attribution with verified results; retain attribution and share-alike notices when reusing or redistributing adapted dictionary content. See [Wiktionary REST API documentation](https://en.wiktionary.org/api/rest_v1/) and [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
 ## Production authentication URL
 

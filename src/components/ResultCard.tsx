@@ -261,11 +261,8 @@ export default function ResultCard() {
 
       <p className="text-xs text-center text-zinc-400">
         Source: {currentResult.source}
-        {currentResult.source.includes("WiktApi") && (
-          <> · <a className="underline hover:text-emerald-600" href="https://wiktapi.dev/" target="_blank" rel="noreferrer">WiktApi</a> · <a className="underline hover:text-emerald-600" href={`https://en.wiktionary.org/wiki/${encodeURIComponent(currentResult.word)}`} target="_blank" rel="noreferrer">Wiktionary entry</a> · <a className="underline hover:text-emerald-600" href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a></>
-        )}
-        {currentResult.source.includes("Free Dictionary API") && (
-          <> · <a className="underline hover:text-emerald-600" href="https://dictionaryapi.dev/" target="_blank" rel="noreferrer">dictionaryapi.dev</a> · <a className="underline hover:text-emerald-600" href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">Wiktionary CC BY-SA</a></>
+        {currentResult.source.includes("Wiktionary") && (
+          <> · <a className="underline hover:text-emerald-600" href={`https://en.wiktionary.org/wiki/${encodeURIComponent(currentResult.word)}`} target="_blank" rel="noreferrer">Wiktionary entry</a> · <a className="underline hover:text-emerald-600" href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a></>
         )}
       </p>
       <div className="flex justify-center"><FeedbackWidget word={currentResult.word} language={sourceLang} /></div>
